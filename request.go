@@ -193,6 +193,14 @@ func (r Request[T]) Do(ctx context.Context, llm *Llmberjack) (*Response[T], erro
 
 	resp, err := provider.ChatCompletion(ctx, llm, r)
 	if err != nil {
+		// A thread created by this request is returned to no one on failure:
+		// close it, or the input the provider already saved stays in its
+		// history for the life of the client. A thread passed in by the caller
+		// (InThread, FromCandidate) is theirs to close.
+		if r.createNewThread {
+			r.ThreadId.Close()
+		}
+
 		return nil, err
 	}
 

@@ -8,6 +8,7 @@ import (
 	"github.com/cockroachdb/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 )
 
 func assertParts(t *testing.T, parts []io.Reader, expected string) {
@@ -87,4 +88,52 @@ func TestErrorFromLlm(t *testing.T) {
 
 	assert.Nil(t, resp)
 	assert.ErrorContains(t, err, "provider error")
+}
+
+func TestFailedRequestClosesCreatedThread(t *testing.T) {
+	p := NewMockProvider()
+	p.On("Init", mock.Anything).Return(nil)
+	p.On("ChatCompletion", mock.Anything, mock.Anything, mock.Anything).Return(nil, errors.New("provider error"))
+
+	llm, _ := New(WithDefaultProvider(p))
+	resp, err := NewUntypedRequest().
+		CreateThread().
+		WithInstruction("system prompt").
+		WithText(RoleUser, "user prompt").
+		Do(t.Context(), llm)
+
+	assert.Nil(t, resp)
+	assert.ErrorContains(t, err, "provider error")
+
+	// The provider was called in a new thread and saved the input in it...
+	p.AssertNumberOfCalls(t, "ChatCompletion", 1)
+	call := p.Calls[len(p.Calls)-1]
+	require.Equal(t, "ChatCompletion", call.Method)
+	assert.NotNil(t, call.Arguments.Get(2).(Requester).ToRequest().ThreadId)
+	// ...but that thread, returned to no one, must not stay in the history.
+	assert.Empty(t, p.History.history)
+}
+
+func TestFailedRequestKeepsExistingThread(t *testing.T) {
+	p := NewMockProvider()
+	p.On("Init", mock.Anything).Return(nil)
+	p.On("ChatCompletion", mock.Anything, mock.Anything, mock.Anything).Return(MockMessage{"answer"}, nil).Once()
+	p.On("ChatCompletion", mock.Anything, mock.Anything, mock.Anything).Return(nil, errors.New("provider error")).Once()
+
+	llm, _ := New(WithDefaultProvider(p))
+
+	first, err := NewUntypedRequest().CreateThread().WithText(RoleUser, "first prompt").Do(t.Context(), llm)
+	require.NoError(t, err)
+
+	thread := first.ThreadId
+
+	resp, err := NewUntypedRequest().InThread(thread).WithText(RoleUser, "second prompt").Do(t.Context(), llm)
+
+	assert.Nil(t, resp)
+	assert.ErrorContains(t, err, "provider error")
+
+	// The caller owns this thread: a failed turn must not close it.
+	assert.Len(t, p.History.history, 1)
+	assert.Contains(t, p.History.history, thread)
+	assert.Equal(t, MockMessage{"first prompt"}, p.History.Load(thread)[0])
 }
