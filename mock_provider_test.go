@@ -50,12 +50,10 @@ func (p *MockProvider) CloseThread(threadId *ThreadId) {
 func (p *MockProvider) ChatCompletion(ctx context.Context, llm internal.Adapter, requester Requester) (*InnerResponse, error) {
 	args := p.Called(ctx, llm, requester)
 
-	if args.Error(1) != nil {
-		return nil, args.Error(1)
-	}
-
 	req := requester.ToRequest()
 
+	// Like the real providers, save the input in the thread before the call
+	// that may fail.
 	for _, msg := range req.Messages {
 		for _, part := range msg.Parts {
 			f, err := io.ReadAll(part)
@@ -67,6 +65,10 @@ func (p *MockProvider) ChatCompletion(ctx context.Context, llm internal.Adapter,
 				p.History.Save(req.ThreadId, MockMessage{string(f)})
 			}
 		}
+	}
+
+	if args.Error(1) != nil {
+		return nil, args.Error(1)
 	}
 
 	msg := args.Get(0).(MockMessage)
