@@ -109,13 +109,13 @@ func (p *OpenAi) adaptRequest(llm internal.Adapter, requester llmberjack.Request
 		contents = append(contents, p.history.Load(r.ThreadId)...)
 	}
 
-	model, ok := lo.Coalesce(r.Model, p.model, lo.ToPtr(llm.DefaultModel()))
+	model, ok := lo.Coalesce(lo.FromPtr(r.Model), lo.FromPtr(p.model), llm.DefaultModel())
 	if !ok {
 		return nil, errors.New("no model was configured")
 	}
 
 	cfg := openai.ChatCompletionNewParams{
-		Model:    *model,
+		Model:    model,
 		Messages: contents,
 	}
 
