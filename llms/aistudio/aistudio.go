@@ -87,7 +87,7 @@ func (p *AiStudio) CloseThread(threadId *llmberjack.ThreadId) {
 }
 
 func (p *AiStudio) ChatCompletion(ctx context.Context, llm internal.Adapter, requester llmberjack.Requester) (*llmberjack.InnerResponse, error) {
-	model, ok := lo.Coalesce(requester.ToRequest().Model, p.model, lo.ToPtr(llm.DefaultModel()))
+	model, ok := lo.Coalesce(lo.FromPtr(requester.ToRequest().Model), lo.FromPtr(p.model), llm.DefaultModel())
 	if !ok {
 		return nil, errors.New("no model was configured")
 	}
@@ -98,7 +98,7 @@ func (p *AiStudio) ChatCompletion(ctx context.Context, llm internal.Adapter, req
 	if err != nil {
 		return nil, errors.Wrap(err, "could not adapt request")
 	}
-	response, err := p.client.Models.GenerateContent(ctx, *model, contents, cfg)
+	response, err := p.client.Models.GenerateContent(ctx, model, contents, cfg)
 	if err != nil {
 		return nil, errors.Wrap(err, "LLM provider failed to generate content")
 	}

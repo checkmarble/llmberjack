@@ -113,14 +113,14 @@ func (p *Anthropic) CloseThread(threadId *llmberjack.ThreadId) {
 func (p *Anthropic) ChatCompletion(ctx context.Context, adapter internal.Adapter, requester llmberjack.Requester) (*llmberjack.InnerResponse, error) {
 	r := requester.ToRequest()
 
-	model, ok := lo.Coalesce(r.Model, p.model, lo.ToPtr(adapter.DefaultModel()))
+	model, ok := lo.Coalesce(lo.FromPtr(r.Model), lo.FromPtr(p.model), adapter.DefaultModel())
 	if !ok {
 		return nil, errors.New("no model was configured")
 	}
 
 	opts := internal.CastProviderOptions[RequestOptions](requester.ProviderRequestOptions(p))
 
-	params, err := p.adaptRequest(adapter, requester, *model, opts)
+	params, err := p.adaptRequest(adapter, requester, model, opts)
 	if err != nil {
 		return nil, errors.Wrap(err, "could not adapt request")
 	}

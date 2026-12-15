@@ -10,7 +10,7 @@ import (
 )
 
 func TestRequestAdapter(t *testing.T) {
-	llm, _ := llmberjack.New()
+	llm, _ := llmberjack.New(llmberjack.WithDefaultModel("themodel"))
 	p, _ := New()
 
 	t.Run("with model", func(t *testing.T) {

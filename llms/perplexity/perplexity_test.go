@@ -17,7 +17,7 @@ func TestPerplexityExtras(t *testing.T) {
 	defer gock.Off()
 
 	provider, _ := New(openai.WithApiKey("apikey"))
-	llm, _ := llmberjack.New(llmberjack.WithDefaultProvider(provider))
+	llm, _ := llmberjack.New(llmberjack.WithDefaultProvider(provider), llmberjack.WithDefaultModel("sonar"))
 
 	req := llmberjack.NewUntypedRequest().
 		WithProviderOptions(RequestOptions{
@@ -36,7 +36,8 @@ func TestPerplexityExtras(t *testing.T) {
 		AddMatcher(func(req *http.Request, _ *gock.Request) (bool, error) {
 			body, _ := io.ReadAll(req.Body)
 
-			assert.Len(t, gjson.GetBytes(body, "@this").Map(), 5) // Always includes `messages`.
+			assert.Len(t, gjson.GetBytes(body, "@this").Map(), 6) // Always includes `model` and `messages`.
+			assert.Equal(t, "sonar", gjson.GetBytes(body, "model").String())
 			assert.Equal(t, "academic", gjson.GetBytes(body, "search_mode").String())
 			assert.Equal(t, "7/1/2025", gjson.GetBytes(body, "search_before_date_filter").String())
 			assert.Equal(t, "FR", gjson.GetBytes(body, "web_search_options.user_location.country").String())
